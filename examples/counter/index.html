@@ -1,0 +1,268 @@
+
+
+<!--
+  OneFold Counter Demo
+  - Standalone HTML file
+  - No dependencies
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OneFold Counter Demo</title>
+  <style>
+    /* Minimal, clean, responsive layout */
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, sans-serif;
+      background: #f6f8fb;
+      color: #222;
+    }
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+    }
+    .counter-app {
+      background: #fff;
+      border-radius: 12px;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
+      padding: 2.5rem 2.5rem 2rem 2.5rem;
+      min-width: 300px;
+      text-align: center;
+    }
+    .counter-app h1 {
+      margin: 0 0 1.5rem 0;
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    .counter-app .count {
+      font-size: 2.5rem;
+      font-weight: 600;
+      margin: 1rem 0;
+    }
+    .counter-app .clicks {
+      color: #666;
+      font-size: 1rem;
+      margin-bottom: 1.5rem;
+    }
+    .counter-app button {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      font-size: 1.1rem;
+      padding: 0.7em 2em;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .counter-app button:hover {
+      background: #1741a7;
+    }
+    @media (max-width: 500px) {
+      .counter-app {
+        min-width: 0;
+        width: 100%;
+        padding: 1.5rem 0.5rem 1rem 0.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Root div for mounting the CounterApp -->
+  <div id="root"></div>
+
+  <!--
+    OneFold core runtime (minimal, no dependencies)
+    Provides: h, createDom, patch, hooks (useState, useRef, useEffect), mount
+  -->
+  <script>
+  // --- OneFold core runtime ---
+  // Virtual DOM node creation
+  function h(type, props, ...children) {
+    return { type, props: props || {}, children: children.flat() };
+  }
+
+  // Create real DOM from VDOM
+  function createDom(vnode, hooksContext) {
+    if (typeof vnode === "string" || typeof vnode === "number") {
+      return document.createTextNode(vnode);
+    }
+    if (typeof vnode.type === "function") {
+      // Component: call function with props and hooks context
+      hooksContext = hooksContext || { hooks: [], idx: 0, effects: [], isMounted: false };
+      hooksContext.idx = 0;
+      const prevContext = currentHooks;
+      currentHooks = hooksContext;
+      const rendered = vnode.type({ ...(vnode.props || {}) });
+      currentHooks = prevContext;
+      const dom = createDom(rendered, hooksContext);
+      hooksContext.dom = dom;
+      if (!hooksContext.isMounted) {
+        hooksContext.isMounted = true;
+        setTimeout(() => {
+          hooksContext.effects.forEach(f => f && f());
+        }, 0);
+      }
+      return dom;
+    }
+    // DOM node
+    const dom = document.createElement(vnode.type);
+    // Set props
+    for (const k in vnode.props) {
+      if (k.startsWith("on") && typeof vnode.props[k] === "function") {
+        dom[k.toLowerCase()] = vnode.props[k];
+      } else if (k === "className") {
+        dom.setAttribute("class", vnode.props[k]);
+      } else if (k !== "children") {
+        dom.setAttribute(k, vnode.props[k]);
+      }
+    }
+    // Children
+    vnode.children.forEach(child => {
+      dom.appendChild(createDom(child, hooksContext));
+    });
+    return dom;
+  }
+
+  // Patch (replace) the DOM
+  function patch(parent, newVNode, oldVNode, dom, hooksContext) {
+    // For this minimal demo, just always replace the DOM node
+    const newDom = createDom(newVNode, hooksContext);
+    parent.replaceChild(newDom, dom);
+    return newDom;
+  }
+
+  // --- Hooks implementation ---
+  let currentHooks = null;
+
+  function useState(init) {
+    const hooks = currentHooks.hooks;
+    const idx = currentHooks.idx++;
+    if (hooks.length <= idx) {
+      hooks[idx] = typeof init === "function" ? init() : init;
+    }
+    const setState = val => {
+      hooks[idx] = typeof val === "function" ? val(hooks[idx]) : val;
+      // Re-render
+      rerender(currentHooks);
+    };
+    return [hooks[idx], setState];
+  }
+
+  function useRef(init) {
+    const hooks = currentHooks.hooks;
+    const idx = currentHooks.idx++;
+    if (hooks.length <= idx) {
+      hooks[idx] = { current: init };
+    }
+    return hooks[idx];
+  }
+
+  function useEffect(effect, deps) {
+    const hooks = currentHooks.hooks;
+    const idx = currentHooks.idx++;
+    const hasChanged = (() => {
+      const prev = hooks[idx];
+      if (!prev) return true;
+      if (!deps) return true;
+      for (let i = 0; i < deps.length; i++) {
+        if (deps[i] !== prev.deps[i]) return true;
+      }
+      return false;
+    })();
+    if (hasChanged) {
+      hooks[idx] = { deps };
+      currentHooks.effects.push(() => effect());
+    }
+  }
+
+  function rerender(hooksContext) {
+    const parent = hooksContext.dom.parentNode;
+    const oldDom = hooksContext.dom;
+    hooksContext.effects = [];
+    hooksContext.isMounted = false;
+    const vdom = hooksContext.component(hooksContext.props);
+    const newDom = patch(parent, vdom, null, oldDom, hooksContext);
+    hooksContext.dom = newDom;
+  }
+
+  // Mounts a component into a DOM node
+  function mount(Component, props = {}, root = document.getElementById("root")) {
+    const hooksContext = {
+      hooks: [],
+      idx: 0,
+      effects: [],
+      isMounted: false,
+      component: Component,
+      props,
+      dom: null
+    };
+    currentHooks = hooksContext;
+    const vdom = Component(props);
+    const dom = createDom(vdom, hooksContext);
+    hooksContext.dom = dom;
+    root.appendChild(dom);
+    setTimeout(() => {
+      hooksContext.effects.forEach(f => f && f());
+    }, 0);
+    currentHooks = null;
+    return hooksContext;
+  }
+  // Expose OneFold API for demo
+  window.OneFold = { h, createDom, patch, hooks: { useState, useRef, useEffect }, mount };
+  </script>
+
+  <script>
+  // --- CounterApp component ---
+  // Uses: useState for count, useRef for click count, useEffect to update document.title
+  const { h } = OneFold;
+  const { useState, useRef, useEffect } = OneFold.hooks;
+
+  function CounterApp() {
+    // State for the counter
+    const [count, setCount] = useState(0);
+    // Ref for number of button clicks (does not cause re-render)
+    const clicksRef = useRef(0);
+
+    // Update document title on count change
+    useEffect(() => {
+      document.title = "Count: " + count;
+    }, [count]);
+
+    // Button click handler
+    function handleIncrement() {
+      setCount(c => c + 1);
+      clicksRef.current++;
+    }
+
+    return h(
+      "div",
+      { className: "counter-app" },
+      h("h1", null, "OneFold Counter"),
+      h("div", { className: "count" }, count),
+      h(
+        "button",
+        { onClick: handleIncrement },
+        "Increment"
+      ),
+      h(
+        "div",
+        { className: "clicks" },
+        "Button clicked ",
+        clicksRef.current,
+        " time",
+        clicksRef.current === 1 ? "" : "s"
+      )
+    );
+  }
+
+  // --- Mount the CounterApp into the root div ---
+  OneFold.mount(CounterApp);
+  </script>
+</body>
+</html>

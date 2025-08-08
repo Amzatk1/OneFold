@@ -1,0 +1,275 @@
+
+<!--
+  OneFold Todo List Demo
+  - Fully standalone, no dependencies.
+  - Demonstrates OneFold core runtime and a simple TodoApp.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>OneFold Todo List Demo</title>
+  <!-- Basic styling for clean appearance and responsive layout -->
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, sans-serif;
+      background: #f9f9fb;
+      color: #222;
+    }
+    #root {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      padding-top: 40px;
+    }
+    .todo-app {
+      background: white;
+      border-radius: 10px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+      padding: 2rem 2.5rem 2rem 2.5rem;
+      min-width: 320px;
+      max-width: 95vw;
+    }
+    .todo-app h1 {
+      font-size: 2rem;
+      font-weight: 600;
+      margin-bottom: 1.2rem;
+      letter-spacing: -0.5px;
+      text-align: center;
+    }
+    .todo-input-row {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+    .todo-input-row input[type="text"] {
+      flex: 1;
+      padding: 0.5rem 0.7rem;
+      border: 1px solid #d0d0da;
+      border-radius: 5px;
+      font-size: 1rem;
+      outline: none;
+      transition: border 0.2s;
+    }
+    .todo-input-row input:focus {
+      border: 1.5px solid #7b6ef6;
+    }
+    .todo-input-row button {
+      background: #7b6ef6;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      padding: 0.5rem 1.1rem;
+      font-size: 1rem;
+      cursor: pointer;
+      font-weight: 500;
+      transition: background 0.15s;
+    }
+    .todo-input-row button:hover {
+      background: #5f53c7;
+    }
+    ul.todo-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    ul.todo-list li {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0.5rem 0;
+      border-bottom: 1px solid #f0f0f2;
+      font-size: 1.07rem;
+      gap: 0.7rem;
+    }
+    ul.todo-list li:last-child {
+      border-bottom: none;
+    }
+    .remove-btn {
+      background: none;
+      border: none;
+      color: #e94e4e;
+      font-size: 1.1rem;
+      cursor: pointer;
+      padding: 0.2rem 0.5rem;
+      border-radius: 3px;
+      transition: background 0.15s;
+    }
+    .remove-btn:hover {
+      background: #fbeaea;
+    }
+    @media (max-width: 480px) {
+      .todo-app {
+        min-width: 0;
+        padding: 1.2rem 0.5rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- Root container for mounting the app -->
+  <div id="root"></div>
+  <script>
+  // --- OneFold Core Runtime (minimal, standalone) ---
+  // h: Hyperscript function to create virtual nodes
+  function h(type, props, ...children) {
+    return { type, props: props || {}, children: children.flat() };
+  }
+  // createDom: Recursively build a DOM node from a virtual node
+  function createDom(vnode) {
+    if (typeof vnode === 'string' || typeof vnode === 'number') {
+      return document.createTextNode(vnode);
+    }
+    if (typeof vnode.type === 'function') {
+      // Component: call with props
+      return createDom(vnode.type(Object.assign({}, vnode.props, { children: vnode.children })));
+    }
+    const dom = document.createElement(vnode.type);
+    // Set props/attributes
+    for (const [k, v] of Object.entries(vnode.props || {})) {
+      if (k === 'ref' && typeof v === 'function') {
+        v(dom);
+      } else if (k.startsWith('on') && typeof v === 'function') {
+        dom[k.toLowerCase()] = v;
+      } else if (k !== 'key') {
+        dom.setAttribute(k, v);
+      }
+    }
+    // Children
+    for (const child of vnode.children || []) {
+      dom.appendChild(createDom(child));
+    }
+    return dom;
+  }
+  // patch: Replace the root DOM node with a new one from vnode
+  function patch(parent, newVNode, oldDom) {
+    const newDom = createDom(newVNode);
+    if (oldDom) {
+      parent.replaceChild(newDom, oldDom);
+    } else {
+      parent.appendChild(newDom);
+    }
+    return newDom;
+  }
+  // --- Hooks ---
+  let _currentComponent = null;
+  let _hookIndex = 0;
+  function useState(initial) {
+    const c = _currentComponent;
+    const i = _hookIndex++;
+    if (!c.hooks[i]) {
+      c.hooks[i] = typeof initial === 'function' ? initial() : initial;
+    }
+    function setState(val) {
+      c.hooks[i] = typeof val === 'function' ? val(c.hooks[i]) : val;
+      c.update();
+    }
+    return [c.hooks[i], setState];
+  }
+  function useRef(init) {
+    const c = _currentComponent;
+    const i = _hookIndex++;
+    if (!c.hooks[i]) c.hooks[i] = { current: init };
+    return c.hooks[i];
+  }
+  function useEffect(effect, deps) {
+    const c = _currentComponent;
+    const i = _hookIndex++;
+    const prev = c.effects[i] || [];
+    let changed = true;
+    if (deps && prev.length) {
+      changed = deps.some((d, idx) => d !== prev[0][idx]);
+    }
+    if (changed) {
+      if (prev[1]) prev[1](); // cleanup
+      const cleanup = effect();
+      c.effects[i] = [deps, cleanup];
+    }
+  }
+  // --- Component Instance & Mount ---
+  function mount(Component, props = {}, container = document.getElementById('root')) {
+    let dom = null;
+    const instance = {
+      hooks: [],
+      effects: [],
+      update: () => {
+        _currentComponent = instance;
+        _hookIndex = 0;
+        const vnode = Component(props);
+        dom = patch(container, vnode, dom);
+        _currentComponent = null;
+        // Run effects after render
+        setTimeout(() => {
+          instance.effects.forEach(e => {
+            if (e && typeof e[1] === 'function') e[1]();
+          });
+        }, 0);
+      }
+    };
+    instance.update();
+  }
+  // --- TodoApp Component ---
+  function TodoApp() {
+    // useState for todos and input value
+    const [todos, setTodos] = useState(() => []);
+    const [input, setInput] = useState('');
+    // useRef for input focus
+    const inputRef = useRef(null);
+    // useEffect to update document.title with todo count
+    useEffect(() => {
+      document.title = `Todos (${todos.length})`;
+      return () => {};
+    }, [todos.length]);
+    // Add todo handler
+    function addTodo(e) {
+      e.preventDefault();
+      const text = input.trim();
+      if (text) {
+        setTodos(tds => [...tds, { id: Date.now(), text }]);
+        setInput('');
+        setTimeout(() => { inputRef.current && inputRef.current.focus(); }, 0);
+      }
+    }
+    // Remove todo handler
+    function removeTodo(id) {
+      setTodos(tds => tds.filter(t => t.id !== id));
+    }
+    return h('div', { class: 'todo-app' },
+      h('h1', null, 'OneFold Todo List'),
+      h('form', { class: 'todo-input-row', onsubmit: addTodo, autocomplete: 'off' },
+        h('input', {
+          type: 'text',
+          value: input,
+          placeholder: 'Add a new todo...',
+          oninput: e => setInput(e.target.value),
+          ref: el => { inputRef.current = el; }
+        }),
+        h('button', { type: 'submit' }, 'Add')
+      ),
+      h('ul', { class: 'todo-list' },
+        todos.map(todo =>
+          h('li', { key: todo.id },
+            todo.text,
+            h('button', {
+              class: 'remove-btn',
+              title: 'Remove',
+              onclick: () => removeTodo(todo.id)
+            }, '✕')
+          )
+        )
+      ),
+      todos.length === 0 &&
+        h('div', { style: 'color:#888;margin-top:1.2rem;text-align:center;font-size:1.02rem;' }, 'No todos yet!')
+    );
+  }
+  // --- Mount the TodoApp at root ---
+  mount(TodoApp);
+  </script>
+</body>
+</html>

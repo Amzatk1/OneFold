@@ -1,0 +1,177 @@
+
+
+# OneFold Architecture Overview
+
+## 1. Introduction
+
+**OneFold** is a minimal, functional UI framework inspired by React, designed for clarity, small size, and educational value. Its core philosophy is:
+
+- **Simplicity:** Minimal abstractions, easy to understand.
+- **Immutability:** Virtual DOM nodes are immutable objects.
+- **Declarative:** UI is described as a function of state.
+- **Hooks:** Stateful logic via composable hooks.
+
+## 2. Core Concepts
+
+### VNode Shape
+
+A **VNode** (Virtual Node) is a plain JavaScript object describing a DOM element or component. It is the fundamental unit of the virtual DOM.
+
+**Structure:**
+```js
+{
+  type: 'div', // string for DOM elements, or function for components
+  props: {
+    id: 'main',
+    style: { color: 'red' },
+    onClick: () => alert('Clicked'),
+    children: [ ... ] // array of VNodes or strings
+  }
+}
+```
+
+**Example:**
+```js
+const vnode = {
+  type: 'button',
+  props: {
+    style: { background: 'blue' },
+    onClick: () => alert('Hi!'),
+    children: ['Click me']
+  }
+};
+```
+
+### `h()` Function
+
+The `h()` function creates VNodes. It's analogous to React's `createElement`.
+
+**Signature:**
+```js
+h(type, props, ...children)
+```
+
+**Example:**
+```js
+const vnode = h('div', { id: 'foo' }, h('span', null, 'Hello'));
+```
+
+### `createDom()` and `patch()`
+
+- `createDom(vnode)`: Converts a VNode into a real DOM node recursively.
+- `patch(dom, oldVNode, newVNode)`: Updates an existing DOM node to match the new VNode, reusing the DOM where possible.
+
+## 3. Reconciliation Algorithm
+
+### Naive Index-Based Diffing
+
+- The `patch()` function compares the old and new VNodes.
+- For children, it compares arrays by index (no keys).
+    - If the type changes, it replaces the DOM node.
+    - Otherwise, it recursively patches props and children.
+
+**Example:**
+```js
+// Old: [A, B, C]
+// New: [A, X, C]
+// Only B is replaced with X; A and C are patched.
+```
+
+### Props, Styles, and Event Listeners
+
+- **Props:** All props are shallow-compared; changed or removed props are updated.
+- **Styles:** Style objects are diffed; changed styles are set, removed styles are cleared.
+- **Event listeners:** Old listeners are removed, new ones are added.
+
+## 4. Hooks System
+
+OneFold supports a minimal hooks model, similar to React.
+
+### Supported Hooks
+
+- `useState(initial)`: Returns `[state, setState]`; triggers re-render on set.
+- `useRef(initial)`: Returns a mutable ref object `{ current }`.
+- `useEffect(effect, deps)`: Runs effect after render; cleans up on deps change.
+
+### Implementation Model
+
+- Each component render tracks a `hookIndex`, incremented as hooks are called.
+- Hook state is stored in an array associated with the component instance.
+- On re-render, hooks are called in the same order.
+- Effects are queued and run after DOM updates; cleanup functions are stored and called as needed.
+
+**Example:**
+```js
+function Counter() {
+  const [count, setCount] = useState(0);
+  useEffect(() => { console.log('Mounted'); return () => console.log('Cleanup'); }, []);
+  return h('button', { onClick: () => setCount(count + 1) }, `Count: ${count}`);
+}
+```
+
+## 5. Render Flow
+
+### Step-by-Step
+
+1. **Initial Mount:**
+    - Call root component function.
+    - Hooks initialize and store state.
+    - VNode tree is created.
+    - `createDom()` builds DOM nodes.
+    - DOM is inserted into the container.
+    - `useEffect` effects run.
+2. **Update (Re-render):**
+    - A state update queues a re-render.
+    - Component function is called again.
+    - Hooks retrieve/update state by index.
+    - New VNode tree is generated.
+    - `patch()` compares old/new VNodes and updates DOM.
+    - Effects are run/cleaned up as needed.
+
+### Render Cycle Diagram
+
+```
+   +-----------------+
+   |  State change   |
+   +--------+--------+
+            |
+            v
+   +-----------------+
+   | Component fn    |
+   +-----------------+
+            |
+            v
+   +-----------------+
+   |  VNode tree     |
+   +-----------------+
+            |
+            v
+   +-----------------+
+   |  patch()        |
+   +-----------------+
+            |
+            v
+   +-----------------+
+   |  DOM updated    |
+   +-----------------+
+            |
+            v
+   +-----------------+
+   |  Effects run    |
+   +-----------------+
+```
+
+## 6. Extensibility
+
+- **Adding Hooks:** New hooks can be implemented by extending the hook state array and the dispatcher logic, using the `hookIndex` to manage ordering.
+- **Keyed Diff for Lists:** To support keyed reconciliation, the patch algorithm can be extended to match children by key instead of index, improving list update performance.
+
+## 7. Limitations
+
+- **No Keyed Diff in Core:** Children are diffed by index only; moving/reordering elements may cause unnecessary DOM updates.
+- **Minimal Optimizations:** No batching, memoization, or advanced scheduling.
+- **Single Render Root:** Only one root render per app; no portals or multiple roots.
+
+---
+
+OneFold is intentionally simple to make its internal logic easy to follow and adapt. For advanced use-cases, consider extending its core or using a more feature-rich framework.

@@ -1,0 +1,135 @@
+
+
+# Contributing to OneFold
+
+Thank you for your interest in contributing to **OneFold**! Your support and contributions help make this project better for everyone. Before you get started, please take a moment to review our [Code of Conduct](CODE_OF_CONDUCT.md) to ensure a welcoming and respectful environment for all.
+
+## Table of Contents
+- [Getting Started](#getting-started)
+- [Development Setup](#development-setup)
+- [Coding Standards](#coding-standards)
+- [Commit Message Guidelines](#commit-message-guidelines)
+- [Pull Request Process](#pull-request-process)
+- [Issue Reporting Guidelines](#issue-reporting-guidelines)
+- [Contact & Communication](#contact--communication)
+
+---
+
+## Getting Started
+
+To contribute to OneFold, please follow these steps:
+
+1. **Fork the repository** to your own GitHub account.
+2. **Clone** your fork locally:
+   ```bash
+   git clone https://github.com/your-username/OneFold.git
+   cd OneFold
+   ```
+3. **Create a new branch** for your work using the following naming conventions:
+   - Feature: `feat/short-description`
+   - Bugfix: `fix/short-description`
+   - Docs: `docs/short-description`
+   - Example: `example/short-description`
+   - Chore: `chore/short-description`
+   - For example: `feat/add-dark-mode`
+
+---
+
+## Development Setup
+
+Before you begin developing, please ensure you have the following:
+
+- **Node.js** (see `package.json` for recommended version)
+- **npm** or **yarn** (for managing dependencies)
+
+### Install Dependencies
+```bash
+npm install
+# or
+yarn install
+```
+
+### Running the Project
+- Open `index.html` directly in your browser **or** use a local development server (e.g., `npx serve` or `python -m http.server`) for live reload and module support.
+
+### Examples
+- Example files and usage demos are located in the `examples/` directory.
+- Refer to the `README.md` or individual example documentation for details.
+
+---
+
+## Coding Standards
+
+To maintain code quality and readability, please adhere to the following standards:
+
+- **JavaScript Style**
+  - Use [ESLint](https://eslint.org/) to lint your code (`npm run lint`)
+  - Use 2 spaces for indentation
+  - Prefer `const` and `let` over `var`
+  - Use arrow functions where appropriate
+  - Avoid unnecessary abbreviations
+- **Comments**
+  - Write clear, descriptive comments for complex logic and public APIs
+  - Use JSDoc for documenting functions and classes
+- **Naming Conventions**
+  - Variables and functions: `camelCase`
+  - Classes and components: `PascalCase`
+  - Constants: `UPPER_SNAKE_CASE`
+  - Filenames: `kebab-case.js`
+
+---
+
+## Commit Message Guidelines
+
+We follow the [Conventional Commits](https://www.conventionalcommits.org/) specification. Example commit message formats:
+
+```
+feat: add support for dark mode
+fix: correct typo in index.html
+docs: update contributing guidelines
+refactor: improve rendering performance
+test: add unit test for fold parser
+chore: update dependencies
+```
+
+**Scope** is optional but encouraged for clarity, e.g. `feat(parser): add fold detection`.
+
+---
+
+## Pull Request Process
+
+Before submitting a pull request:
+
+- Ensure **all tests pass** (`npm test` or `yarn test`)
+- Update or add **documentation** as needed
+- If adding or changing features, update the relevant **examples**
+- Ensure your branch is **up to date** with `main`
+- Follow the [Pull Request Template](PULL_REQUEST_TEMPLATE.md) if available
+- Be ready to **respond to review feedback** and make necessary changes
+
+All pull requests are subject to code review by project maintainers.
+
+---
+
+## Issue Reporting Guidelines
+
+When reporting a bug or suggesting an enhancement, please include:
+
+- **Clear and descriptive title**
+- **Detailed description** of the issue or suggestion
+- **Steps to reproduce** (if applicable)
+- **Expected and actual behavior**
+- **Screenshots or code snippets** (if helpful)
+- **Environment details** (browser, OS, Node.js version, etc.)
+
+Please search existing issues before creating a new one to avoid duplicates.
+
+---
+
+## Contact & Communication
+
+- For general questions and discussions, please open a [GitHub Discussion](https://github.com/OneFold/OneFold/discussions) or use the Issues tab.
+- For security or sensitive concerns, contact the maintainers directly via email (see `package.json` or `README.md`).
+- Join our [community chat](https://gitter.im/OneFold/community) for real-time help and collaboration.
+
+Thank you for helping make OneFold awesome!

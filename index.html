@@ -1,0 +1,497 @@
+<!--
+  OneFold: Single-file UI framework demo
+  - Production-ready, dependency-free, copy-pasteable
+  - Includes core runtime, hooks, and demo components with routing and live state preview
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>OneFold Demo</title>
+  <style>
+    /* === OneFold App Styles === */
+    html, body {
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, sans-serif;
+      background: #f7f9fb;
+      color: #222;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    #app {
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      box-sizing: border-box;
+    }
+    .card {
+      background: #fff;
+      border-radius: 1rem;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.08);
+      padding: 2rem 2.5rem;
+      min-width: 320px;
+      max-width: 90vw;
+      margin: 1rem;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      transition: box-shadow 0.2s;
+      box-sizing: border-box;
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    .card:focus-within {
+      box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+      outline: none;
+    }
+    .card h2 {
+      margin: 0 0 0.5em;
+      font-size: 2rem;
+      font-weight: 700;
+    }
+    .card h3 {
+      margin: 0 0 1em;
+      font-size: 1.25rem;
+      font-weight: 600;
+      color: #555;
+    }
+    .counter {
+      font-size: 2.5rem;
+      margin: 1.2rem 0;
+      font-variant-numeric: tabular-nums;
+      user-select: text;
+    }
+    button {
+      padding: 1em 1.5em;
+      margin: 0.3em;
+      font-size: 1.2rem;
+      border: none;
+      border-radius: 0.6em;
+      background: #4f8cff;
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, box-shadow 0.15s;
+      min-width: 60px;
+      user-select: none;
+      touch-action: manipulation;
+    }
+    button:hover,
+    button:focus-visible {
+      background: #3a6ed8;
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(79,140,255,0.5);
+    }
+    button:active {
+      background: #3566c2;
+      box-shadow: none;
+    }
+    .row {
+      display: flex;
+      gap: 0.75em;
+      margin-bottom: 0.9em;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 100%;
+    }
+    .info {
+      font-size: 0.98em;
+      color: #666;
+      margin-top: 1em;
+      text-align: center;
+      max-width: 320px;
+      line-height: 1.4;
+    }
+    input[type="text"] {
+      padding: 0.6em 0.8em;
+      font-size: 1.1rem;
+      border-radius: 0.4em;
+      border: 1.5px solid #ccc;
+      outline-offset: 2px;
+      outline-color: transparent;
+      width: 100%;
+      box-sizing: border-box;
+      transition: border-color 0.15s;
+    }
+    input[type="text"]:focus {
+      border-color: #4f8cff;
+      outline-color: #4f8cff;
+    }
+    label.input-label {
+      width: 100%;
+      max-width: 320px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      font-size: 0.95rem;
+      color: #444;
+      margin: 0.8em 0 0.5em;
+      user-select: none;
+    }
+    label.input-label span {
+      margin-bottom: 0.25em;
+    }
+    /* Live state preview box */
+    .state-preview {
+      background: #f0f4ff;
+      border-radius: 0.8em;
+      padding: 1rem 1.2rem;
+      margin-top: 1.5rem;
+      font-family: monospace, monospace;
+      font-size: 0.9rem;
+      color: #1a1a1a;
+      max-width: 320px;
+      width: 100%;
+      white-space: pre-wrap;
+      user-select: text;
+      box-sizing: border-box;
+      box-shadow: inset 0 0 8px rgba(79,140,255,0.15);
+    }
+    /* Navigation buttons container */
+    .nav {
+      display: flex;
+      justify-content: center;
+      gap: 1em;
+      margin-bottom: 1.5rem;
+      flex-wrap: wrap;
+    }
+    .nav button {
+      min-width: 100px;
+      font-size: 1rem;
+      padding: 0.85em 1.2em;
+      font-weight: 700;
+      border-radius: 0.75em;
+      background: #7a7a7a;
+      transition: background 0.15s, box-shadow 0.15s;
+    }
+    .nav button.active,
+    .nav button:focus-visible {
+      background: #4f8cff;
+      color: #fff;
+      box-shadow: 0 0 0 3px rgba(79,140,255,0.5);
+      outline: none;
+    }
+    .nav button:hover:not(.active) {
+      background: #5f5f5f;
+      color: #eee;
+    }
+    @media (max-width: 600px) {
+      .card {
+        padding: 1.5rem 1.5rem;
+        min-width: 0;
+        max-width: 95vw;
+      }
+      .counter { font-size: 2rem; }
+      button {
+        padding: 1.2em 1.6em;
+        font-size: 1.3rem;
+        min-width: 70px;
+      }
+      .nav button {
+        min-width: 120px;
+        font-size: 1.1rem;
+        padding: 1em 1.4em;
+      }
+      label.input-label {
+        font-size: 1rem;
+      }
+      .state-preview {
+        max-width: 100%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" role="main" aria-live="polite"></div>
+
+  <script>
+  // === OneFold Core Runtime ===
+  // -- Virtual DOM element creation
+  function h(type, props, ...children) {
+    return { type, props: props || {}, children: children.flat() };
+  }
+
+  // -- Internal: create real DOM from vdom
+  function createDom(vnode, refList) {
+    if (typeof vnode === "string" || typeof vnode === "number") {
+      return document.createTextNode(vnode);
+    }
+    if (typeof vnode.type === "function") {
+      // Component: invoke and render
+      currentComponent = { hooks: [], hookIndex: 0, effects: [] };
+      const prevComponent = componentStack[componentStack.length - 1];
+      componentStack.push(currentComponent);
+      const rendered = vnode.type({ ...(vnode.props||{}), children: vnode.children });
+      componentStack.pop();
+      const dom = createDom(rendered, refList);
+      dom.__component = currentComponent;
+      return dom;
+    }
+    // DOM node
+    const dom = document.createElement(vnode.type);
+    // Set props/attributes
+    for (const [k, v] of Object.entries(vnode.props||{})) {
+      if (k.startsWith("on") && typeof v === "function") {
+        dom[k.toLowerCase()] = v;
+      } else if (k === "ref" && typeof v === "function") {
+        v(dom);
+      } else if (k === "refObj" && v && typeof v === "object") {
+        v.current = dom;
+        if (refList) refList.push(v);
+      } else if (k !== "children") {
+        dom.setAttribute(k, v);
+      }
+    }
+    // Children
+    vnode.children.forEach(child => {
+      dom.appendChild(createDom(child, refList));
+    });
+    return dom;
+  }
+
+  // -- Patch: minimal DOM diffing (replace on change)
+  function patch(parent, dom, vnode, refList) {
+    const newDom = createDom(vnode, refList);
+    if (dom) {
+      parent.replaceChild(newDom, dom);
+    } else {
+      parent.appendChild(newDom);
+    }
+    // Run effects after DOM mount
+    if (newDom.__component && newDom.__component.effects) {
+      for (const eff of newDom.__component.effects) eff();
+    }
+    return newDom;
+  }
+
+  // -- Hooks implementation (useState, useRef, useEffect)
+  let componentStack = [];
+  function useState(init) {
+    const comp = componentStack[componentStack.length - 1];
+    const i = comp.hookIndex++;
+    if (comp.hooks.length <= i) {
+      comp.hooks[i] = typeof init === "function" ? init() : init;
+    }
+    const setState = v => {
+      comp.hooks[i] = typeof v === "function" ? v(comp.hooks[i]) : v;
+      renderApp();
+    };
+    return [comp.hooks[i], setState];
+  }
+  function useRef(init) {
+    const comp = componentStack[componentStack.length - 1];
+    const i = comp.hookIndex++;
+    if (!comp.hooks[i]) comp.hooks[i] = { current: init };
+    return comp.hooks[i];
+  }
+  function useEffect(fn, deps) {
+    const comp = componentStack[componentStack.length - 1];
+    const i = comp.hookIndex++;
+    const prev = comp.hooks[i];
+    let changed = true;
+    if (prev && deps && prev.deps) {
+      changed = deps.some((d, j) => d !== prev.deps[j]);
+    }
+    if (changed) {
+      comp.effects.push(() => {
+        if (prev && prev.cleanup) prev.cleanup();
+        const cleanup = fn();
+        comp.hooks[i] = { deps, cleanup };
+      });
+    } else if (prev) {
+      comp.hooks[i] = prev;
+    }
+  }
+
+  // === Demo Components ===
+
+  // CounterCard component
+  function CounterCard() {
+    const [count, setCount] = useState(0);
+    const [input, setInput] = useState("");
+    const inputRef = useRef(null);
+
+    useEffect(() => {
+      document.title = `Count: ${count}`;
+      return () => {};
+    }, [count]);
+
+    useEffect(() => {
+      if (inputRef.current) inputRef.current.focus();
+    }, []);
+
+    useEffect(() => {
+      if (input) console.log("Input changed:", input);
+    }, [input]);
+
+    return h("div", { class: "card", role: "region", "aria-label": "Counter card" },
+      h("h2", null, "OneFold Demo"),
+      h("h3", null, "Counter Component"),
+      h("div", { class: "counter", title: "Current count", "aria-live": "polite" }, count),
+      h("div", { class: "row" },
+        h("button", { onClick: () => setCount(c => c - 1), "aria-label": "Decrease count by one" }, "-1"),
+        h("button", { onClick: () => setCount(c => c + 1), "aria-label": "Increase count by one" }, "+1"),
+        h("button", { onClick: () => setCount(0), "aria-label": "Reset count to zero" }, "Reset"),
+      ),
+      h("label", { class: "input-label", htmlFor: "counter-input" },
+        h("span", null, "Type here:"),
+        h("input", {
+          id: "counter-input",
+          type: "text",
+          placeholder: "Type here...",
+          value: input,
+          onInput: e => setInput(e.target.value),
+          refObj: inputRef,
+          "aria-label": "Text input for counter component"
+        })
+      ),
+      h("div", { class: "info" },
+        "Hooks: useState, useRef, useEffect; ",
+        "Try typing or clicking buttons. ",
+        h("br"),
+        "Document title updates with count. Input auto-focused."
+      )
+    );
+  }
+
+  // GreetingCard component
+  function GreetingCard() {
+    const [name, setName] = useState("");
+    const [greeted, setGreeted] = useState(false);
+    const inputRef = useRef(null);
+
+    useEffect(() => {
+      if (inputRef.current) inputRef.current.focus();
+    }, []);
+
+    const greetingMessage = name.trim() ? `Hello, ${name.trim()}!` : "Please enter your name.";
+
+    return h("div", { class: "card", role: "region", "aria-label": "Greeting card" },
+      h("h2", null, "OneFold Demo"),
+      h("h3", null, "Greeting Component"),
+      h("label", { class: "input-label", htmlFor: "greeting-input" },
+        h("span", null, "Your name:"),
+        h("input", {
+          id: "greeting-input",
+          type: "text",
+          placeholder: "Enter your name",
+          value: name,
+          onInput: e => { setName(e.target.value); setGreeted(false); },
+          refObj: inputRef,
+          "aria-label": "Name input for greeting component"
+        })
+      ),
+      h("div", { class: "row" },
+        h("button", {
+          onClick: () => setGreeted(true),
+          disabled: !name.trim(),
+          "aria-label": "Greet button"
+        }, "Greet")
+      ),
+      h("div", { class: "info", "aria-live": "polite" },
+        greeted ? greetingMessage : "Enter your name and click Greet."
+      )
+    );
+  }
+
+  // Navigation component
+  function Navigation({ current }) {
+    return h("nav", { class: "nav", role: "navigation", "aria-label": "Main navigation" },
+      h("button", {
+        onClick: () => { location.hash = "counter"; },
+        class: current === "counter" ? "active" : null,
+        "aria-current": current === "counter" ? "page" : null,
+        type: "button"
+      }, "Counter"),
+      h("button", {
+        onClick: () => { location.hash = "greeting"; },
+        class: current === "greeting" ? "active" : null,
+        "aria-current": current === "greeting" ? "page" : null,
+        type: "button"
+      }, "Greeting")
+    );
+  }
+
+  // LiveStatePreview component: shows current hooks state as JSON
+  function LiveStatePreview({ state }) {
+    return h("pre", { class: "state-preview", "aria-label": "Live component state preview" },
+      JSON.stringify(state, null, 2)
+    );
+  }
+
+  // === Router and Main App ===
+  // Map route keys to components
+  const routes = {
+    counter: CounterCard,
+    greeting: GreetingCard
+  };
+
+  // Store last hooks state for live preview
+  let lastHooksState = [];
+
+  // Wrapper component to track hooks state and render live preview
+  function RoutedApp() {
+    const [route, setRoute] = useState(getRoute());
+    // Track hooks state for active component
+    const comp = componentStack[componentStack.length - 1];
+    if (comp) {
+      lastHooksState = comp.hooks.map(h => {
+        if (h && typeof h === "object" && "current" in h) return h.current;
+        if (h && typeof h === "object" && "deps" in h) return { deps: h.deps };
+        return h;
+      });
+    }
+
+    useEffect(() => {
+      function onHashChange() {
+        setRoute(getRoute());
+      }
+      window.addEventListener("hashchange", onHashChange);
+      return () => window.removeEventListener("hashchange", onHashChange);
+    }, []);
+
+    const CurrentComponent = routes[route] || CounterCard;
+
+    return h("div", null,
+      h(Navigation, { current: route }),
+      h(CurrentComponent),
+      h(LiveStatePreview, { state: lastHooksState })
+    );
+  }
+
+  // Get current route from location.hash
+  function getRoute() {
+    const hash = location.hash.slice(1).toLowerCase();
+    return routes.hasOwnProperty(hash) ? hash : "counter";
+  }
+
+  // === Mount and render ===
+  let rootDom = null, rootVNode = null, rootRefList = [];
+  function render(vnode, container) {
+    rootDom = patch(container, rootDom, vnode, rootRefList = []);
+    rootVNode = vnode;
+  }
+  function mount(App, container) {
+    renderApp = () => render(h(App), container);
+    renderApp();
+  }
+  let renderApp = () => {};
+
+  // === Mount the app ===
+  mount(RoutedApp, document.getElementById("app"));
+
+  // === Optional: Service Worker for PWA ===
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {/* ignore */});
+    });
+  }
+  </script>
+</body>
+</html>

@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>OneFold Todo Demo</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 2rem; background: #fafafa; color: #333; }
+    .todo-app { background: #fff; padding: 2rem; border-radius: 1rem; box-shadow: 0 2px 6px rgba(0,0,0,0.1); max-width: 500px; margin: auto; }
+    ul { list-style: none; padding: 0; margin: 1rem 0; }
+    li { padding: 0.5em; border-bottom: 1px solid #eee; display: flex; justify-content: space-between; align-items: center; }
+    li:last-child { border-bottom: none; }
+    button { padding: 0.4em 0.8em; border: none; border-radius: 0.4em; background: #4f8cff; color: #fff; font-size: 0.9rem; cursor: pointer; }
+    button:active { background: #3566c2; }
+    input { padding: 0.5em; width: 100%; margin-top: 1rem; border-radius: 0.4em; border: 1px solid #ccc; box-sizing: border-box; }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <script>
+    function h(type, props, ...children) { return { type, props: props || {}, children: children.flat() }; }
+    // Basic createDom
+    function createDom(vnode) {
+      if (vnode == null) return document.createTextNode('');
+      if (typeof vnode === 'string' || typeof vnode === 'number') return document.createTextNode(vnode);
+      if (typeof vnode.type === 'function') return createDom(vnode.type(vnode.props || {}));
+      const el = document.createElement(vnode.type);
+      const props = vnode.props || {};
+      for (const k in props) {
+        const v = props[k];
+        if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+        else if (k === 'style' && typeof v === 'object') Object.assign(el.style, v);
+        else if (k !== 'children') {
+          if (v != null) el.setAttribute(k, v);
+        }
+      }
+      (vnode.children || []).forEach(c => el.appendChild(createDom(c)));
+      return el;
+    }
+    function patch(parent, dom, oldV, newV) {
+      // simple keyed diff when key props exist
+      if (!oldV) {
+        parent.appendChild(createDom(newV));
+        return;
+      }
+      if (!newV) {
+        dom.remove();
+        return;
+      }
+      if (typeof oldV.type !== typeof newV.type || oldV.type !== newV.type) {
+        parent.replaceChild(createDom(newV), dom);
+        return;
+      }
+      if (typeof newV === 'string' || typeof newV === 'number') {
+        if (oldV !== newV) dom.textContent = newV;
+        return;
+      }
+      // update props
+      const newProps = newV.props || {};
+      const oldProps = oldV.props || {};
+      for (const k in oldProps) {
+        if (!(k in newProps)) dom.removeAttribute(k);
+      }
+      for (const k in newProps) {
+        const v = newProps[k];
+        if (k.startsWith('on') && typeof v === 'function') {
+          dom[k.toLowerCase()] = v;
+        } else if (k === 'style' && typeof v === 'object') {
+          for (const styleName in v) {
+            dom.style[styleName] = v[styleName];
+          }
+        } else if (k !== 'children') {
+          if (v != null) dom.setAttribute(k, v);
+        }
+      }
+      // keyed diff for children
+      const oldKids = oldV.children || [];
+      const newKids = newV.children || [];
+      const oldKeyMap = {};
+      const oldDomKids = dom.childNodes;
+      // build map of old keyed
+      oldKids.forEach((child, i) => {
+        const key = child && child.props ? child.props.key : null;
+        if (key != null) oldKeyMap[key] = { vnode: child, dom: oldDomKids[i] };
+      });
+      let iDom = 0;
+      newKids.forEach((child, i) => {
+        const key = child && child.props ? child.props.key : null;
+        if (key != null && oldKeyMap[key]) {
+          const { vnode: oldVNodeForKey, dom: oldDomForKey } = oldKeyMap[key];
+          patch(dom, oldDomForKey, oldVNodeForKey, child);
+          if (oldDomForKey !== dom.childNodes[iDom]) {
+            dom.insertBefore(oldDomForKey, dom.childNodes[iDom]);
+          }
+          delete oldKeyMap[key];
+        } else {
+          const newDom = createDom(child);
+          dom.insertBefore(newDom, dom.childNodes[iDom]);
+        }
+        iDom++;
+      });
+      // remove nodes not reused
+      for (const key in oldKeyMap) {
+        const { dom: oldDomForKey } = oldKeyMap[key];
+        oldDomForKey.remove();
+      }
+      // reconcile remaining children by index
+      const max = Math.max(oldKids.length, newKids.length);
+      for (let i = 0; i < max; i++) {
+        const oldChild = oldKids[i];
+        const newChild = newKids[i];
+        if (!oldChild && newChild) dom.appendChild(createDom(newChild));
+        else if (oldChild && !newChild) {
+          dom.childNodes[i].remove();
+        } else if (oldChild && newChild) {
+          patch(dom.childNodes[i], dom.childNodes[i], oldChild, newChild);
+        }
+      }
+    }
+    // hooks
+    let hooks = [];
+    let hookIndex = 0;
+    let rootDom = null;
+    let rootVnode = null;
+    function useState(init) {
+      const i = hookIndex++;
+      if (hooks[i] === undefined) hooks[i] = typeof init === 'function' ? init() : init;
+      const setState = v => {
+        const next = typeof v === 'function' ? v(hooks[i]) : v;
+        if (!Object.is(next, hooks[i])) {
+          hooks[i] = next;
+          hookIndex = 0;
+          rerender();
+        }
+      };
+      return [hooks[i], setState];
+    }
+    function rerender() {
+      const container = document.getElementById('app');
+      rootDom = patch(container, rootDom, rootVnode, App());
+      rootVnode = App();
+    }
+    function App() {
+      const [items, setItems] = useState([]);
+      const [text, setText] = useState('');
+      function addItem() {
+        if (!text.trim()) return;
+        setItems(arr => [...arr, { id: Date.now(), text: text.trim() }]);
+        setText('');
+      }
+      function remove(id) {
+        setItems(arr => arr.filter(item => item.id !== id));
+      }
+      return h('div', { class: 'todo-app' },
+        h('h2', null, 'Todo List'),
+        h('div', null,
+          h('input', {
+            type: 'text',
+            placeholder: 'Add item...',
+            value: text,
+            onInput: e => setText(e.target.value),
+            onKeydown: e => { if (e.key === 'Enter') addItem(); }
+          }),
+          h('button', { onClick: addItem }, 'Add')
+        ),
+        h('ul', null,
+          items.map(item =>
+            h('li', { key: item.id },
+              h('span', null, item.text),
+              h('button', { onClick: () => remove(item.id) }, 'Delete')
+            )
+          )
+        )
+      );
+    }
+    // initial render
+    rootVnode = App();
+    const container = document.getElementById('app');
+    rootDom = patch(container, rootDom, null, rootVnode);
+  </script>
+</body>
+</html>

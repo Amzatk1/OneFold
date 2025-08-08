@@ -1,0 +1,117 @@
+# Performance Guide for OneFold
+
+## Introduction
+
+Performance is a critical factor in UI frameworks, especially small and lightweight ones like OneFold. Efficient rendering ensures smooth user experiences, faster interactions, and reduced resource consumption. Since OneFold is designed to be minimal and straightforward, understanding its performance characteristics and optimization strategies is essential for building responsive applications.
+
+## Rendering Model
+
+OneFold uses a naive index-based diffing algorithm to update the DOM. This means it compares the current and previous virtual DOM trees by their position (index) rather than by unique identifiers or keys.
+
+### How It Works
+
+- OneFold compares nodes at the same index in the old and new virtual DOM arrays.
+- If nodes differ, it updates or replaces the DOM element.
+- If nodes are the same, it leaves them untouched.
+
+### Trade-offs
+
+- **Pros:**
+  - Simple and fast for small lists or when the order of elements rarely changes.
+  - Minimal overhead in diffing logic.
+
+- **Cons:**
+  - Inefficient for dynamic lists where items are added, removed, or reordered.
+  - Can cause unnecessary DOM updates leading to performance degradation.
+
+## Optimization Strategies
+
+### Using `useMemo` / `useCallback` (Planned)
+
+OneFold plans to introduce hooks like `useMemo` and `useCallback` to memoize expensive computations and functions, preventing unnecessary re-renders.
+
+- `useMemo` caches the result of a computation until dependencies change.
+- `useCallback` returns a memoized version of a callback function.
+
+### Minimizing State Updates and Batching
+
+- Group multiple state updates together to reduce the number of renders.
+- Avoid frequent state changes inside loops or rapid events.
+- Use batching to apply multiple changes in one render cycle.
+
+### Avoiding Heavy Computations Inside Render
+
+- Perform expensive calculations outside the render function.
+- Cache results when possible.
+- Use memoization techniques to prevent recalculations.
+
+## Keyed Diffing
+
+### What is Keyed Diffing?
+
+Keyed diffing is a technique where each element in a list has a unique identifier (key). The diffing algorithm uses these keys to match elements between renders, enabling more efficient updates.
+
+### Why It Helps
+
+- Detects moved, added, or removed items more precisely.
+- Reduces unnecessary DOM operations.
+- Improves performance for dynamic lists.
+
+### Simple Keyed Diff Pseudo-code
+
+```javascript
+function keyedDiff(oldList, newList) {
+  const oldMap = new Map();
+  oldList.forEach(item => oldMap.set(item.key, item));
+
+  const updates = [];
+  const additions = [];
+  const removals = [];
+
+  // Find updated or added items
+  newList.forEach(newItem => {
+    if (oldMap.has(newItem.key)) {
+      const oldItem = oldMap.get(newItem.key);
+      if (oldItem.value !== newItem.value) {
+        updates.push(newItem);
+      }
+      oldMap.delete(newItem.key);
+    } else {
+      additions.push(newItem);
+    }
+  });
+
+  // Remaining items in oldMap are removals
+  oldMap.forEach(removedItem => {
+    removals.push(removedItem);
+  });
+
+  return { updates, additions, removals };
+}
+```
+
+## Event Handling Optimizations
+
+- **Bind functions outside render:** Define event handler functions outside of the render scope to avoid recreating them on every render.
+- **Event Delegation:** Attach event listeners to parent elements instead of individual child elements to reduce the number of event handlers and improve performance.
+
+## Measuring Performance
+
+### Using Browser DevTools
+
+- Use the Performance tab to record and analyze rendering times and CPU usage.
+- Inspect the flame charts to identify expensive render operations.
+- Use the React Profiler (if applicable) or custom profiling tools to measure component render counts.
+
+### Checking FPS for Animations
+
+- Use the FPS meter in DevTools or external tools to monitor frame rates.
+- Aim for 60 FPS for smooth animations.
+- Identify bottlenecks causing frame drops and optimize accordingly.
+
+## Limitations and Future Improvements
+
+- Current naive index-based diffing can cause inefficiencies in dynamic list updates.
+- Lack of memoization hooks like `useMemo` and `useCallback` limits optimization.
+- Event handling could be further optimized with built-in delegation support.
+- Future releases aim to incorporate keyed diffing, memoization hooks, and enhanced batching for improved performance.

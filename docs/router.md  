@@ -1,0 +1,189 @@
+# OneFold Router Guide
+
+## Introduction
+
+The OneFold router is an optional, lightweight client-side routing solution designed to enable Single Page Application (SPA) navigation using hash-based URLs by default. It allows you to map URL fragments to views or components, enabling seamless navigation without full page reloads.
+
+### When to Use the OneFold Router
+
+- You want to add client-side routing to your OneFold app quickly and easily.
+- Your app is simple or medium complexity and can work with hash-based routing.
+- You prefer a minimal router without external dependencies.
+
+### Limitations
+
+- The router uses hash-based URLs (`#/route`) by default, which may not be ideal for SEO or clean URLs.
+- It does not support history API routing out-of-the-box (this is planned for future releases).
+- Nested routes and lazy loading are not currently supported but are on the roadmap.
+
+---
+
+## Installation
+
+You can include the OneFold router in your project in two ways:
+
+### 1. Include the Router Addon HTML
+
+Add the following script tag to your HTML file:
+
+```html
+<script src="router-addon.html"></script>
+```
+
+This will register the router functionality globally.
+
+### 2. Inline the Router Code
+
+Alternatively, copy and paste the router JavaScript code directly into your project within a `<script>` tag or your JS bundle.
+
+---
+
+## Basic Usage Example
+
+Below is a minimal example demonstrating two routes (`Home` and `About`) with navigation links.
+
+```html
+<body>
+  <nav>
+    <a href="#/">Home</a>
+    <a href="#/about">About</a>
+  </nav>
+
+  <div id="app"></div>
+
+  <script src="router-addon.html"></script>
+  <script>
+    const routes = {
+      '/': () => `<h1>Home</h1><p>Welcome to the homepage!</p>`,
+      '/about': () => `<h1>About</h1><p>This is the about page.</p>`
+    };
+
+    router({
+      outlet: document.getElementById('app'),
+      routes
+    });
+  </script>
+</body>
+```
+
+- The `routes` object maps URL paths to functions that return HTML content.
+- The `router` function listens for hash changes and updates the `outlet` container accordingly.
+
+---
+
+## API Reference
+
+### `router(options)`
+
+Initializes the router with the provided options.
+
+#### Parameters
+
+- `options` (object) — Configuration object with the following properties:
+
+  - `routes` (object) — A mapping of route paths to handler functions. Each handler returns content (string or DOM nodes) to render.
+
+  - `outlet` (HTMLElement) — The container element where route contents will be rendered.
+
+  - `defaultRoute` (string, optional) — The fallback route path if no match is found.
+
+  - `onRouteChange` (function, optional) — Callback invoked on route changes with the current route and parameters.
+
+  - `useHash` (boolean, optional, default: `true`) — Whether to use hash-based routing. If `false`, history API routing is planned for future releases.
+
+#### Route Mapping
+
+- Routes are defined as strings, e.g., `"/"`, `"/about"`, `"/user/:id"`.
+- Route parameters (e.g., `:id`) are supported and passed to route handlers.
+
+#### Lifecycle
+
+- On initialization, the router reads the current URL and renders the matching route.
+- It listens for `hashchange` events to update the view.
+- When a route changes, the optional `onRouteChange` callback is called.
+
+---
+
+## Advanced Usage
+
+### Passing Route Parameters
+
+You can define routes with parameters using colon syntax. For example:
+
+```js
+const routes = {
+  '/user/:id': ({ id }) => `<h1>User Profile</h1><p>User ID: ${id}</p>`
+};
+```
+
+When the URL is `#/user/42`, the router extracts `id = 42` and passes it to the handler.
+
+### Handling 404 / Fallback Routes
+
+Define a `defaultRoute` to handle unmatched routes:
+
+```js
+const routes = {
+  '/': () => `<h1>Home</h1>`,
+  '/about': () => `<h1>About</h1>`
+};
+
+router({
+  outlet: document.getElementById('app'),
+  routes,
+  defaultRoute: '/'
+});
+```
+
+If a user visits an undefined route, the router will redirect to `/` or your specified fallback.
+
+### Integrating with `useState` / `useEffect`
+
+You can use OneFold’s hooks inside route handlers or components to manage state and side effects:
+
+```js
+const routes = {
+  '/counter': () => {
+    const [count, setCount] = useState(0);
+
+    useEffect(() => {
+      console.log('Counter mounted');
+      return () => console.log('Counter unmounted');
+    }, []);
+
+    return `
+      <div>
+        <p>Count: ${count}</p>
+        <button onclick="${() => setCount(count + 1)}">Increment</button>
+      </div>
+    `;
+  }
+};
+```
+
+Note: Make sure your router supports rendering components with hooks properly.
+
+---
+
+## Performance Considerations
+
+- Hash-based routing is simple but can cause issues with SEO and browser history behavior.
+- For large apps or when SEO is critical, consider switching to history API routing (planned).
+- Minimize expensive operations inside route handlers to keep navigation smooth.
+
+---
+
+## Roadmap
+
+The OneFold router is actively evolving. Planned features include:
+
+- **History API Mode:** Clean URLs without hashes.
+- **Nested Routes:** Support for child routes and layouts.
+- **Lazy Loading:** Load route components on demand for faster initial load.
+- **Enhanced API:** More lifecycle hooks and route guards.
+
+Stay tuned for updates and contributions!
+
+---
+
+This guide should help you get started with the OneFold router and understand its capabilities and future direction. Happy routing!

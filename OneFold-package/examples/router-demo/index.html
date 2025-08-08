@@ -1,0 +1,207 @@
+<!--
+  OneFold Router Demo
+  This example demonstrates a small client-side router built
+  atop a minimal OneFold runtime. It supports parameterised routes
+  (e.g. /user/:id), a fallback 404 page and accessible navigation.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>OneFold Router Demo</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 2rem;
+      background: #f5f7fa;
+      color: #333;
+    }
+    nav {
+      margin-bottom: 1.5rem;
+    }
+    nav button {
+      margin-right: 0.8rem;
+      padding: 0.6rem 1rem;
+      font-size: 1rem;
+      border: none;
+      border-radius: 0.5rem;
+      background: #eee;
+      color: #333;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    nav button.active,
+    nav button:focus-visible {
+      background: #007acc;
+      color: #fff;
+      outline: none;
+    }
+    nav button:hover:not(.active) {
+      background: #ddd;
+    }
+    main {
+      padding: 1rem;
+      background: #fff;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+      max-width: 640px;
+    }
+    h1 {
+      margin-top: 0;
+    }
+  </style>
+</head>
+<body>
+  <h1>OneFold Router Demo</h1>
+  <nav role="navigation" aria-label="Main navigation">
+    <button id="link-home" type="button">Home</button>
+    <button id="link-about" type="button">About</button>
+    <button id="link-user" type="button">User 42</button>
+  </nav>
+  <main id="app" role="region" aria-live="polite"></main>
+
+  <script>
+    // === Minimal OneFold runtime ===
+    function createElement(type, props, ...children) {
+      return { type, props: props || {}, children };
+    }
+    function useState(initial) {
+      let _val = initial;
+      const getter = () => _val;
+      const setter = (v) => {
+        _val = v;
+        rerender();
+      };
+      return [getter, setter];
+    }
+    function render(vnode) {
+      if (vnode == null || vnode === false) return document.createTextNode('');
+      if (typeof vnode === 'string' || typeof vnode === 'number') return document.createTextNode(vnode);
+      if (typeof vnode.type === 'function') return render(vnode.type({ ...(vnode.props || {}), children: vnode.children }));
+      const el = document.createElement(vnode.type);
+      for (const [k, v] of Object.entries(vnode.props || {})) {
+        if (k.startsWith('on') && typeof v === 'function') {
+          el.addEventListener(k.slice(2).toLowerCase(), v);
+        } else {
+          el.setAttribute(k, v);
+        }
+      }
+      vnode.children.forEach(c => el.appendChild(render(c)));
+      return el;
+    }
+    let appContainer = document.getElementById('app');
+    let currentVNode = null;
+    function mount(vnode, container) {
+      container.innerHTML = '';
+      container.appendChild(render(vnode));
+      currentVNode = vnode;
+    }
+    function rerender() {
+      if (typeof currentVNode === 'function') {
+        mount(currentVNode(), appContainer);
+      } else {
+        mount(currentVNode, appContainer);
+      }
+    }
+    // === Components ===
+    function Home() {
+      return createElement('div', null,
+        createElement('h2', null, 'Home'),
+        createElement('p', null, 'Welcome to the OneFold router demo. Use the navigation buttons to change pages.')
+      );
+    }
+    function About() {
+      return createElement('div', null,
+        createElement('h2', null, 'About'),
+        createElement('p', null, 'This demo shows how to implement a minimal router with parameterised routes and fallback handling.')
+      );
+    }
+    function User({ id }) {
+      return createElement('div', null,
+        createElement('h2', null, 'User Profile'),
+        createElement('p', null, `Viewing user with id=${id}. Change the hash to #/user/99 to see another.`)
+      );
+    }
+    function NotFound() {
+      return createElement('div', null,
+        createElement('h2', null, 'Not Found'),
+        createElement('p', null, 'Sorry, the page you requested does not exist.')
+      );
+    }
+    // === Route definitions ===
+    const routes = {
+      '/': Home,
+      '/about': About,
+      '/user/:id': User
+    };
+    // Helper to parse path and extract params
+    function matchRoute(path) {
+      for (const pattern in routes) {
+        const parts = pattern.split('/').filter(Boolean);
+        const pathParts = path.split('/').filter(Boolean);
+        if (parts.length !== pathParts.length) continue;
+        const params = {};
+        let matched = true;
+        for (let i = 0; i < parts.length; i++) {
+          if (parts[i].startsWith(':')) {
+            params[parts[i].slice(1)] = pathParts[i];
+          } else if (parts[i] !== pathParts[i]) {
+            matched = false;
+            break;
+          }
+        }
+        if (matched) return { component: routes[pattern], params };
+      }
+      return null;
+    }
+    // Update active button states and aria attributes
+    function updateNav(path) {
+      const buttons = {
+        '/': document.getElementById('link-home'),
+        '/about': document.getElementById('link-about'),
+        '/user/42': document.getElementById('link-user')
+      };
+      Object.keys(buttons).forEach((p) => {
+        const btn = buttons[p];
+        if (!btn) return;
+        const active = p === path;
+        btn.classList.toggle('active', active);
+        if (active) {
+          btn.setAttribute('aria-current', 'page');
+        } else {
+          btn.removeAttribute('aria-current');
+        }
+      });
+    }
+    // Router component: listens to hash changes
+    function Router() {
+      const [pathGetter, setPath] = useState(getCurrentPath());
+      window.addEventListener('hashchange', () => {
+        setPath(getCurrentPath());
+      });
+      const route = pathGetter();
+      updateNav(route);
+      const match = matchRoute(route);
+      if (match) {
+        const Comp = match.component;
+        return createElement(Comp, match.params);
+      }
+      return createElement(NotFound);
+    }
+    function getCurrentPath() {
+      const hash = window.location.hash || '#/';
+      let p = hash.slice(1);
+      if (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1);
+      return p;
+    }
+    // Set up nav button click handlers
+    document.getElementById('link-home').addEventListener('click', () => { location.hash = '/'; });
+    document.getElementById('link-about').addEventListener('click', () => { location.hash = '/about'; });
+    document.getElementById('link-user').addEventListener('click', () => { location.hash = '/user/42'; });
+    // Mount the Router component
+    currentVNode = Router;
+    mount(Router(), appContainer);
+  </script>
+</body>
+</html>

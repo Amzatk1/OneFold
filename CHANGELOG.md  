@@ -1,0 +1,25 @@
+# Changelog
+
+All notable changes to OneFold will be documented in this file.
+
+This project adheres to [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) principles and follows [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Added
+- Placeholder for new features.
+
+### Changed
+- Placeholder for changes to existing functionality.
+
+### Fixed
+- Placeholder for bug fixes.
+
+## [1.0.0] - Initial Release
+
+### Added
+- Core runtime for building reactive applications.
+- Hook system enabling stateful logic reuse.
+- Demo application showcasing framework capabilities.
+- Optional router for client-side navigation.
+- Comprehensive documentation for getting started and API reference.

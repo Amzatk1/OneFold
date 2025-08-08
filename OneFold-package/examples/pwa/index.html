@@ -1,0 +1,182 @@
+<!--
+  OneFold PWA Demo
+  This example demonstrates how to use the OneFold runtime inside
+  a Progressive Web App (PWA). It includes a minimal runtime,
+  registers a service worker for offline support and displays a
+  simple counter. Once installed to your home screen, this page
+  continues to work offline.
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>OneFold PWA Demo</title>
+  <!-- Link the PWA manifest and specify theme color -->
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#4f8cff" />
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="512x512" href="icons/icon-512.png" />
+  <style>
+    /* Basic styles to center the demo and make it mobile friendly */
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: system-ui, sans-serif;
+      background: #f5f7fa;
+      color: #222;
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #app {
+      width: 100%;
+      max-width: 420px;
+      margin: auto;
+      padding: 1.5rem;
+      background: #fff;
+      border-radius: 1rem;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.1);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      margin-top: 0;
+      font-size: 1.8rem;
+      text-align: center;
+    }
+    .counter {
+      font-size: 3rem;
+      margin: 1rem 0;
+      font-variant-numeric: tabular-nums;
+    }
+    button {
+      padding: 0.7rem 1.4rem;
+      margin: 0.3rem;
+      font-size: 1.2rem;
+      border: none;
+      border-radius: 0.5rem;
+      background: #4f8cff;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover,
+    button:focus-visible {
+      background: #3a6ed8;
+    }
+    button:active {
+      background: #3566c2;
+    }
+    .info {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      color: #666;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <div id="app" role="main" aria-live="polite"></div>
+  <script>
+  // === OneFold Minimal Runtime (embedded) ===
+  function h(type, props, ...children) {
+    return { type, props: props || {}, children: children.flat() };
+  }
+  function createDom(v) {
+    if (typeof v === 'string' || typeof v === 'number') return document.createTextNode(v);
+    if (typeof v.type === 'function') return createDom(v.type({ ...(v.props||{}), children: v.children }));
+    const el = document.createElement(v.type);
+    for (const [k, val] of Object.entries(v.props || {})) {
+      if (k.startsWith('on') && typeof val === 'function') {
+        el[k.toLowerCase()] = val;
+      } else if (k === 'refObj' && val && typeof val === 'object') {
+        val.current = el;
+      } else if (k !== 'children') {
+        el.setAttribute(k, val);
+      }
+    }
+    v.children.forEach(c => el.appendChild(createDom(c)));
+    return el;
+  }
+  function patch(parent, oldDom, v) {
+    const newDom = createDom(v);
+    if (oldDom) parent.replaceChild(newDom, oldDom);
+    else parent.appendChild(newDom);
+    return newDom;
+  }
+  let componentStack = [];
+  function useState(initial) {
+    const comp = componentStack[componentStack.length - 1];
+    const idx = comp.hookIndex++;
+    if (comp.hooks.length <= idx) comp.hooks[idx] = typeof initial === 'function' ? initial() : initial;
+    const setState = (val) => {
+      comp.hooks[idx] = typeof val === 'function' ? val(comp.hooks[idx]) : val;
+      renderApp();
+    };
+    return [comp.hooks[idx], setState];
+  }
+  function useRef(initial) {
+    const comp = componentStack[componentStack.length - 1];
+    const idx = comp.hookIndex++;
+    if (!comp.hooks[idx]) comp.hooks[idx] = { current: initial };
+    return comp.hooks[idx];
+  }
+  function useEffect(fn, deps) {
+    const comp = componentStack[componentStack.length - 1];
+    const idx = comp.hookIndex++;
+    const prev = comp.hooks[idx];
+    let changed = true;
+    if (prev && deps) {
+      changed = deps.some((d, i) => d !== prev.deps[i]);
+    }
+    if (changed) {
+      comp.effects.push(() => {
+        if (prev && prev.cleanup) prev.cleanup();
+        const cleanup = fn();
+        comp.hooks[idx] = { deps, cleanup };
+      });
+    } else if (prev) {
+      comp.hooks[idx] = prev;
+    }
+  }
+  // Render helpers
+  let rootDom = null;
+  function render(vnode, container) {
+    rootDom = patch(container, rootDom, vnode);
+  }
+  function mount(Component, container) {
+    renderApp = () => render(h(Component), container);
+    renderApp();
+  }
+  let renderApp = () => {};
+  // === Demo Component ===
+  function PwaCounter() {
+    const [count, setCount] = useState(0);
+    useEffect(() => {
+      document.title = `PWA Count: ${count}`;
+    }, [count]);
+    return h('div', null,
+      h('h1', null, 'OneFold PWA Demo'),
+      h('div', { class: 'counter', 'aria-live': 'polite' }, count),
+      h('div', null,
+        h('button', { onClick: () => setCount(c => c - 1), 'aria-label': 'Decrease count' }, '-'),
+        h('button', { onClick: () => setCount(c => c + 1), 'aria-label': 'Increase count' }, '+')
+      ),
+      h('p', { class: 'info' }, 'This demo registers a service worker to provide offline support. Add it to your home screen to experience a real PWA.')
+    );
+  }
+  // Mount the component
+  mount(PwaCounter, document.getElementById('app'));
+  // Register the service worker
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+  </script>
+</body>
+</html>

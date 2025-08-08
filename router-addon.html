@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>OneFold Optional Hash Router Example</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 2rem;
+      background: #f9f9f9;
+      color: #333;
+    }
+    nav {
+      display: flex;
+      gap: 1.5rem;
+      margin-bottom: 1rem;
+    }
+    nav a {
+      display: inline-block;
+      padding: 0.75rem 1.25rem;
+      text-decoration: none;
+      color: #007acc;
+      font-weight: bold;
+      border-radius: 4px;
+      transition: background-color 0.2s, color 0.2s;
+      user-select: none;
+    }
+    nav a:hover, nav a:focus {
+      background-color: #e0f0ff;
+      color: #005a9e;
+      outline: none;
+    }
+    nav a:active {
+      background-color: #c2defe;
+      color: #004477;
+    }
+    nav a.active {
+      color: #d6336c;
+      text-decoration: underline;
+      font-weight: bolder;
+    }
+    main {
+      margin-top: 1rem;
+      padding: 1rem;
+      background: white;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgb(0 0 0 / 0.1);
+      max-width: 600px;
+    }
+  </style>
+</head>
+<body>
+  <h1>OneFold Optional Hash Router Demo</h1>
+  <nav role="navigation">
+    <a href="#/" id="link-home">Home</a>
+    <a href="#/about" id="link-about">About</a>
+    <a href="#/user/123" id="link-user">User 123</a>
+  </nav>
+  <main id="app"></main>
+
+  <script>
+    // Minimal OneFold core runtime subset for this example
+    // OneFold is a tiny reactive UI library with JSX-like syntax
+    // We define createElement, useState, and mount functions
+
+    // createElement: creates a virtual DOM node
+    function createElement(type, props, ...children) {
+      return { type, props: props || {}, children };
+    }
+
+    // useState: simple reactive state hook
+    function useState(initial) {
+      let _val = initial;
+      const state = () => _val;
+      const setState = (newVal) => {
+        _val = newVal;
+        rerender();
+      };
+      return [state, setState];
+    }
+
+    // render: converts vnode to real DOM
+    function render(vnode) {
+      if (vnode == null || vnode === false) return document.createTextNode('');
+      if (typeof vnode === 'string' || typeof vnode === 'number') {
+        return document.createTextNode(vnode);
+      }
+      if (typeof vnode.type === 'function') {
+        return render(vnode.type({...vnode.props, children: vnode.children}));
+      }
+      const el = document.createElement(vnode.type);
+      for (const [k, v] of Object.entries(vnode.props)) {
+        if (k.startsWith('on') && typeof v === 'function') {
+          el.addEventListener(k.substring(2).toLowerCase(), v);
+        } else if (k === 'style' && typeof v === 'object') {
+          Object.assign(el.style, v);
+        } else {
+          el.setAttribute(k, v);
+        }
+      }
+      vnode.children.map(render).forEach(child => el.appendChild(child));
+      return el;
+    }
+
+    // mount: mounts vnode into container
+    let appContainer = document.getElementById('app');
+    let currentVNode = null;
+    function mount(vnode, container) {
+      container.innerHTML = '';
+      container.appendChild(render(vnode));
+      currentVNode = vnode;
+    }
+
+    // rerender: re-renders current vnode (used by useState)
+    function rerender() {
+      if (typeof currentVNode === 'function') {
+        mount(currentVNode(), appContainer);
+      } else {
+        mount(currentVNode, appContainer);
+      }
+    }
+
+    // === ROUTER IMPLEMENTATION ===
+
+    // Define components: Home, About, User, NotFound
+    function Home() {
+      return createElement('div', null,
+        createElement('h2', null, 'Home Page'),
+        createElement('p', null, 'Welcome to the OneFold hash router demo.'),
+      );
+    }
+
+    function About() {
+      return createElement('div', null,
+        createElement('h2', null, 'About Page'),
+        createElement('p', null, 'This is a minimal hash router example using OneFold.'),
+      );
+    }
+
+    // User component receives params and displays user ID
+    function User(props) {
+      return createElement('div', null,
+        createElement('h2', null, 'User Page'),
+        createElement('p', null, `User ID: ${props.params.id}`),
+      );
+    }
+
+    // NotFound component for unmatched routes
+    function NotFound() {
+      return createElement('div', null,
+        createElement('h2', null, '404 Not Found'),
+        createElement('p', null, 'Sorry, the page you are looking for does not exist.'),
+      );
+    }
+
+    // Route definitions with support for parameterized routes
+    // Each route has a path pattern and a component function
+    // Parameterized segments start with ':', e.g. /user/:id
+    const routes = [
+      { path: '/', component: Home },
+      { path: '/about', component: About },
+      { path: '/user/:id', component: User },
+    ];
+
+    // Function to match current path against route patterns
+    // Returns { component, params } or null if no match
+    function matchRoute(path) {
+      for (const route of routes) {
+        const routeParts = route.path.split('/').filter(Boolean);
+        const pathParts = path.split('/').filter(Boolean);
+        if (routeParts.length !== pathParts.length) continue;
+
+        let params = {};
+        let matched = true;
+        for (let i = 0; i < routeParts.length; i++) {
+          if (routeParts[i].startsWith(':')) {
+            const paramName = routeParts[i].slice(1);
+            params[paramName] = decodeURIComponent(pathParts[i]);
+          } else if (routeParts[i] !== pathParts[i]) {
+            matched = false;
+            break;
+          }
+        }
+        if (matched) {
+          return { component: route.component, params };
+        }
+      }
+      return null;
+    }
+
+    // Helper to get current path from location.hash
+    function getCurrentPath() {
+      const hash = window.location.hash || '#/';
+      // normalize to remove trailing slash except root
+      let p = hash.slice(1);
+      if (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1);
+      return p;
+    }
+
+    // Update nav links to reflect active route and accessibility attributes
+    function updateActiveLinks(currentPath) {
+      document.querySelectorAll('nav a').forEach(a => {
+        const hrefPath = a.getAttribute('href').slice(1);
+        if (hrefPath === currentPath) {
+          a.classList.add('active');
+          a.setAttribute('aria-current', 'page');
+        } else {
+          a.classList.remove('active');
+          a.removeAttribute('aria-current');
+        }
+      });
+    }
+
+    // Router component: listens to hash changes and renders matching route
+    function Router() {
+      // useState to track current path for reactivity
+      const [path, setPath] = useState(getCurrentPath());
+
+      // On hashchange, update path state
+      // This listener updates the current path when the URL hash changes
+      window.addEventListener('hashchange', () => {
+        setPath(getCurrentPath());
+      });
+
+      // Try to match the current path against defined routes
+      const match = matchRoute(path());
+
+      // Determine component to render and params to pass
+      let Component, params;
+      if (match) {
+        Component = match.component;
+        params = match.params;
+      } else {
+        // Fallback to NotFound component if no route matches
+        Component = NotFound;
+        params = {};
+      }
+
+      // Update navigation links' active states and aria-current attributes
+      updateActiveLinks(path());
+
+      // Render matched component with params if any
+      return createElement(Component, { params });
+    }
+
+    // Initial mount of Router component
+    currentVNode = Router;
+    mount(Router(), appContainer);
+  </script>
+</body>
+</html>
